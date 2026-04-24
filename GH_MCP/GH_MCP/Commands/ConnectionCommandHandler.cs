@@ -182,8 +182,16 @@ namespace GH_MCP.Commands
                         return;
                     }
 
+                    // Check for optional 'append' parameter — when true, preserve existing sources
+                    // so multiple wires can coexist on the same input (e.g., Loft curves, Merge inputs)
+                    bool append = false;
+                    if (command.Parameters.TryGetValue("append", out object appendObj) && appendObj != null)
+                    {
+                        bool.TryParse(appendObj.ToString(), out append);
+                    }
+
                     // 移除現有連接（如果需要）
-                    if (targetParameter.SourceCount > 0)
+                    if (!append && targetParameter.SourceCount > 0)
                     {
                         targetParameter.RemoveAllSources();
                     }

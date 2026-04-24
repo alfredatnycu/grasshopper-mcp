@@ -174,10 +174,10 @@ def get_document_info():
     return send_to_grasshopper("get_document_info")
 
 @server.tool("connect_components")
-def connect_components(source_id: str, target_id: str, source_param: str = None, target_param: str = None, source_param_index: int = None, target_param_index: int = None):
+def connect_components(source_id: str, target_id: str, source_param: str = None, target_param: str = None, source_param_index: int = None, target_param_index: int = None, append: bool = False):
     """
     Connect two components in the Grasshopper canvas
-    
+
     Args:
         source_id: ID of the source component (output)
         target_id: ID of the target component (input)
@@ -185,7 +185,10 @@ def connect_components(source_id: str, target_id: str, source_param: str = None,
         target_param: Name of the target parameter (optional)
         source_param_index: Index of the source parameter (optional, used if source_param is not provided)
         target_param_index: Index of the target parameter (optional, used if target_param is not provided)
-    
+        append: If True, preserve existing connections on the target input (allows multiple wires
+                into the same input, e.g. for Loft Curves, Merge inputs). Defaults to False, which
+                replaces any existing wire (standard Grasshopper drag behavior).
+
     Returns:
         Result of connecting the components
     """
@@ -236,7 +239,10 @@ def connect_components(source_id: str, target_id: str, source_param: str = None,
         params["targetParam"] = target_param
     elif target_param_index is not None:
         params["targetParamIndex"] = target_param_index
-    
+
+    if append:
+        params["append"] = True
+
     return send_to_grasshopper("connect_components", params)
 
 @server.tool("create_pattern")
@@ -272,6 +278,28 @@ def get_available_patterns(query: str):
     }
     
     return send_to_grasshopper("get_available_patterns", params)
+
+@server.tool("set_component_value")
+def set_component_value(component_id: str, value: str):
+    """
+    Set the value or source code of a component on the Grasshopper canvas.
+
+    Supported component types:
+        - GH_Panel: sets the panel text
+        - GH_NumberSlider: sets the slider value (numeric string)
+        - Python 3 / IronPython 2 / C# / VB Script components: sets the source code
+        - Any IGH_Component with a single string or number first input: sets that input's persistent data
+
+    Args:
+        component_id: ID of the component to set
+        value: Value to set. For script components, pass the full source code string.
+               For sliders, pass a numeric string. For panels, pass the text to display.
+
+    Returns:
+        Result of the operation including the component id, type, and value.
+    """
+    return send_to_grasshopper("set_component_value", {"id": component_id, "value": value})
+
 
 @server.tool("get_component_info")
 def get_component_info(component_id: str):
