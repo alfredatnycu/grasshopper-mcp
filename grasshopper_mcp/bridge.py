@@ -279,6 +279,28 @@ def get_available_patterns(query: str):
     
     return send_to_grasshopper("get_available_patterns", params)
 
+@server.tool("set_component_value")
+def set_component_value(component_id: str, value: str):
+    """
+    Set the value or source code of a component on the Grasshopper canvas.
+
+    Supported component types:
+        - GH_Panel: sets the panel text
+        - GH_NumberSlider: sets the slider value (numeric string)
+        - Python 3 / IronPython 2 / C# / VB Script components: sets the source code
+        - Any IGH_Component with a single string or number first input: sets that input's persistent data
+
+    Args:
+        component_id: ID of the component to set
+        value: Value to set. For script components, pass the full source code string.
+               For sliders, pass a numeric string. For panels, pass the text to display.
+
+    Returns:
+        Result of the operation including the component id, type, and value.
+    """
+    return send_to_grasshopper("set_component_value", {"id": component_id, "value": value})
+
+
 @server.tool("get_component_info")
 def get_component_info(component_id: str):
     """

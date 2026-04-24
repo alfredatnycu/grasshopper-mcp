@@ -467,6 +467,10 @@ namespace GrasshopperMCP.Commands
                             throw new ArgumentException("Invalid slider value format");
                         }
                     }
+                    else if (TrySetScriptSourceCode(component, value))
+                    {
+                        // Python 3 / IronPython 2 / C# / VB script components — source code set via reflection
+                    }
                     else if (component is IGH_Component ghComponent)
                     {
                         // 嘗試設置第一個輸入參數的值
@@ -674,6 +678,108 @@ namespace GrasshopperMCP.Commands
             {
                 throw new ArgumentException($"Component with name {name} not found");
             }
+        }
+
+        /// <summary>
+        /// Attempt to set source code on script-based components (Python 3, IronPython 2, C#, VB).
+        /// Walks through common property names and, if the property is a complex code-holder
+        /// rather than a string, drills one level into it looking for a writable string member.
+        /// Returns true iff the source code was successfully set.
+        /// </summary>
+        private static bool TrySetScriptSourceCode(IGH_DocumentObject component, string value)
+        {
+            var type = component.GetType();
+            var typeName = type.Name;
+            bool looksLikeScript =
+                typeName.Contains("Python")
+                || typeName.Contains("ZuiPython")
+                || typeName.Contains("Script")
+                || typeName.Contains("CSharp")
+                || typeName.Contains("VB_");
+            if (!looksLikeScript) return false;
+
+            var flags = System.Reflection.BindingFlags.Public
+                      | System.Reflection.BindingFlags.NonPublic
+                      | System.Reflection.BindingFlags.Instance;
+
+            // First try single-string method setters (SetText, SetSource, etc.) — used by Rhino 8
+            // Python3Component / ZuiPythonComponent which expose methods rather than plain string props.
+            string[] methodNames = { "SetText", "SetSource", "SetSourceCode", "SetCode", "UpdateCode", "SetScriptSource" };
+            foreach (var methodName in methodNames)
+            {
+                var method = type.GetMethod(methodName, flags, null, new[] { typeof(string) }, null);
+                if (method == null) continue;
+                try
+                {
+                    method.Invoke(component, new object[] { value });
+                    ExpireAndRefresh(component);
+                    RhinoApp.WriteLine($"[GH_MCP] Set script source via method '{methodName}' on {typeName}");
+                    return true;
+                }
+                catch (Exception ex)
+                {
+                    RhinoApp.WriteLine($"[GH_MCP] Method '{methodName}' threw: {ex.InnerException?.Message ?? ex.Message}");
+                }
+            }
+
+            string[] propertyNames = { "Text", "Source", "SourceCode", "Code", "Script", "ScriptSource", "InstanceCode" };
+            string[] innerNames = { "Text", "Source", "Code", "SourceCode", "ScriptCode", "Content" };
+
+            foreach (var propName in propertyNames)
+            {
+                var prop = type.GetProperty(propName, flags);
+                if (prop == null) continue;
+
+                // Direct string property path
+                if (prop.CanWrite && prop.PropertyType == typeof(string))
+                {
+                    try
+                    {
+                        prop.SetValue(component, value);
+                        ExpireAndRefresh(component);
+                        RhinoApp.WriteLine($"[GH_MCP] Set script source via '{propName}' on {typeName}");
+                        return true;
+                    }
+                    catch (Exception ex)
+                    {
+                        RhinoApp.WriteLine($"[GH_MCP] Direct set '{propName}' threw: {ex.Message}");
+                    }
+                }
+
+                // Complex holder path — drill one level for a writable string
+                object holder;
+                try { holder = prop.GetValue(component); }
+                catch { continue; }
+                if (holder == null) continue;
+
+                var holderType = holder.GetType();
+                foreach (var innerName in innerNames)
+                {
+                    var ip = holderType.GetProperty(innerName, flags);
+                    if (ip == null || !ip.CanWrite || ip.PropertyType != typeof(string)) continue;
+                    try
+                    {
+                        ip.SetValue(holder, value);
+                        if (prop.CanWrite) prop.SetValue(component, holder);
+                        ExpireAndRefresh(component);
+                        RhinoApp.WriteLine($"[GH_MCP] Set script source via '{propName}.{innerName}' on {typeName}");
+                        return true;
+                    }
+                    catch (Exception ex)
+                    {
+                        RhinoApp.WriteLine($"[GH_MCP] Nested set '{propName}.{innerName}' threw: {ex.Message}");
+                    }
+                }
+            }
+
+            RhinoApp.WriteLine($"[GH_MCP] No writable source property found on {typeName}");
+            return false;
+        }
+
+        private static void ExpireAndRefresh(IGH_DocumentObject component)
+        {
+            if (component is IGH_ActiveObject ao) ao.ExpireSolution(true);
+            component.OnDisplayExpired(true);
         }
     }
 }
