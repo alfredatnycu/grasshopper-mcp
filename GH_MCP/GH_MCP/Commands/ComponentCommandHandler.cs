@@ -138,6 +138,7 @@ namespace GrasshopperMCP.Commands
                             component = new GH_Panel();
                             break;
                         case "slider":
+                        case "number slider":
                         case "numberslider":
                         case "gh_numberslider":
                             var slider = new GH_NumberSlider();

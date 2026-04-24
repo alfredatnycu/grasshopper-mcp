@@ -190,7 +190,7 @@ def connect_components(source_id: str, target_id: str, source_param: str = None,
         Result of connecting the components
     """
     # 獲取目標組件的信息，檢查是否已有連接
-    target_info = send_to_grasshopper("get_component_info", {"componentId": target_id})
+    target_info = send_to_grasshopper("get_component_info", {"id": target_id})
     
     # 檢查組件類型，如果是需要多個輸入的組件（如 Addition, Subtraction 等），智能分配輸入
     if target_info and "result" in target_info and "type" in target_info["result"]:
@@ -285,9 +285,9 @@ def get_component_info(component_id: str):
         Detailed information about the component, including inputs, outputs, and current values
     """
     params = {
-        "componentId": component_id
+        "id": component_id
     }
-    
+
     result = send_to_grasshopper("get_component_info", params)
     
     # 增強返回結果，添加更多參數信息
@@ -392,7 +392,7 @@ def get_all_components():
                 # 特殊處理某些組件類型
                 if component_type == "Number Slider":
                     # 嘗試獲取滑桿的當前設置
-                    component_info = send_to_grasshopper("get_component_info", {"componentId": component_id})
+                    component_info = send_to_grasshopper("get_component_info", {"id": component_id})
                     if component_info and "result" in component_info:
                         info_data = component_info["result"]
                         component["currentSettings"] = {
