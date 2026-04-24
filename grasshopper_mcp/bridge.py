@@ -174,10 +174,10 @@ def get_document_info():
     return send_to_grasshopper("get_document_info")
 
 @server.tool("connect_components")
-def connect_components(source_id: str, target_id: str, source_param: str = None, target_param: str = None, source_param_index: int = None, target_param_index: int = None):
+def connect_components(source_id: str, target_id: str, source_param: str = None, target_param: str = None, source_param_index: int = None, target_param_index: int = None, append: bool = False):
     """
     Connect two components in the Grasshopper canvas
-    
+
     Args:
         source_id: ID of the source component (output)
         target_id: ID of the target component (input)
@@ -185,7 +185,10 @@ def connect_components(source_id: str, target_id: str, source_param: str = None,
         target_param: Name of the target parameter (optional)
         source_param_index: Index of the source parameter (optional, used if source_param is not provided)
         target_param_index: Index of the target parameter (optional, used if target_param is not provided)
-    
+        append: If True, preserve existing connections on the target input (allows multiple wires
+                into the same input, e.g. for Loft Curves, Merge inputs). Defaults to False, which
+                replaces any existing wire (standard Grasshopper drag behavior).
+
     Returns:
         Result of connecting the components
     """
@@ -236,7 +239,10 @@ def connect_components(source_id: str, target_id: str, source_param: str = None,
         params["targetParam"] = target_param
     elif target_param_index is not None:
         params["targetParamIndex"] = target_param_index
-    
+
+    if append:
+        params["append"] = True
+
     return send_to_grasshopper("connect_components", params)
 
 @server.tool("create_pattern")
